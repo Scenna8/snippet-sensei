@@ -1,0 +1,10 @@
+.env
+credential.ini
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+*.mp4
+*.mov

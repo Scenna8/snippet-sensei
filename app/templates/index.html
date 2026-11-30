@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snippet Sensei — AI code explainer</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">{ }</span>
+      <div>
+        <h1>Snippet Sensei</h1>
+        <p class="tagline">Paste code. Get an explanation, bugs pinned to lines, and TODOs.</p>
+      </div>
+    </div>
+    <span id="ai-mode" class="pill" title="AI mode">…</span>
+  </header>
+
+  <div class="layout">
+    <!-- History sidebar -->
+    <aside class="sidebar">
+      <button id="new-btn" class="btn primary block">+ New snippet</button>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search title, code, tags…" aria-label="Search history">
+        <div class="filter-row">
+          <select id="lang-filter" aria-label="Filter by language"><option value="">All languages</option></select>
+          <label class="check"><input id="fav-filter" type="checkbox"> ★ only</label>
+        </div>
+      </div>
+      <ul id="history" class="history" aria-live="polite"></ul>
+    </aside>
+
+    <main>
+      <!-- New snippet form -->
+      <section id="form-view" class="card">
+        <h2>Explain a snippet</h2>
+        <form id="explain-form" novalidate>
+          <div class="row">
+            <label><span>Title <span class="muted">(optional — AI will name it)</span></span>
+              <input id="f-title" maxlength="120" placeholder="e.g. Binary search">
+            </label>
+            <label>Language
+              <select id="f-language">
+                <option value="auto">Auto-detect</option>
+                <option>python</option><option>javascript</option><option>typescript</option>
+                <option>java</option><option>c</option><option>cpp</option><option>csharp</option>
+                <option>go</option><option>rust</option><option>ruby</option><option>php</option>
+                <option>sql</option><option>bash</option><option>html</option><option>css</option>
+              </select>
+            </label>
+          </div>
+          <fieldset class="levels">
+            <legend>Explain it for</legend>
+            <label><input type="radio" name="level" value="beginner"> Beginner</label>
+            <label><input type="radio" name="level" value="intermediate" checked> Intermediate</label>
+            <label><input type="radio" name="level" value="expert"> Expert</label>
+          </fieldset>
+          <label>Code
+            <textarea id="f-code" rows="14" spellcheck="false" placeholder="Paste your code here…"></textarea>
+          </label>
+          <div class="form-foot">
+            <span id="char-count" class="muted">0 / 10000</span>
+            <span id="form-error" class="error" role="alert"></span>
+            <button type="button" id="sample-btn" class="btn ghost">Try a sample</button>
+            <button type="submit" id="explain-btn" class="btn primary">Explain</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Snippet detail -->
+      <section id="detail-view" class="hidden">
+        <div class="card detail-head">
+          <div class="title-row">
+            <button id="fav-btn" class="icon-btn" title="Toggle favorite" aria-label="Toggle favorite">☆</button>
+            <h2 id="d-title" title="Click to rename" tabindex="0"></h2>
+            <input id="d-title-input" class="hidden" maxlength="120" aria-label="Edit title">
+            <div class="spacer"></div>
+            <button id="delete-btn" class="btn danger">Delete</button>
+          </div>
+          <div class="meta" id="d-meta"></div>
+          <div class="tags-row">
+            <div id="d-tags" class="tags"></div>
+            <input id="tag-input" placeholder="+ add tag" maxlength="30" aria-label="Add tag">
+          </div>
+          <div class="reexplain">
+            <label>Re-explain for
+              <select id="re-level">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="expert">Expert</option>
+              </select>
+            </label>
+            <button id="re-btn" class="btn">↻ Re-explain</button>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="card code-card">
+            <div class="card-label">Code <span class="muted">— click an issue to jump to its line</span></div>
+            <div class="code-view" id="code-view">
+              <div class="gutter" id="gutter"></div>
+              <div class="code-scroll">
+                <div class="markers" id="markers"></div>
+                <pre><code id="code-block"></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card result-card">
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-tab="summary" role="tab">Summary</button>
+              <button class="tab" data-tab="steps" role="tab">Steps</button>
+              <button class="tab" data-tab="issues" role="tab">Issues <span id="issue-count" class="badge">0</span></button>
+              <button class="tab" data-tab="todos" role="tab">TODOs</button>
+              <button class="tab" data-tab="complexity" role="tab">Complexity</button>
+            </div>
+            <div class="tab-body" id="tab-body"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-label">My notes</div>
+          <textarea id="d-notes" rows="3" maxlength="2000" placeholder="Write your own notes about this snippet…"></textarea>
+          <div class="form-foot"><span id="notes-status" class="muted"></span><button id="notes-btn" class="btn">Save notes</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Loading overlay -->
+  <div id="loading" class="overlay hidden" aria-live="assertive">
+    <div class="spinner"></div>
+    <p id="loading-text">Analyzing your code…</p>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
