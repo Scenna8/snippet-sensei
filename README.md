@@ -2,6 +2,8 @@
 
 **Bitbucket repository:** https://bitbucket.org/YOUR-USERNAME/snippet-sensei  <!-- TODO: replace with your repo URL -->
 
+**GitHub mirror:** https://github.com/Scenna8/snippet-sensei
+
 **Video demo (Canvas):** https://canvas.example.edu/YOUR-VIDEO-LINK  <!-- TODO: replace with your Canvas link -->
 
 > Paste code. The AI explains it, pins possible bugs to exact line numbers, suggests TODOs, and saves everything to a history you can search.
