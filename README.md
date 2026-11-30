@@ -1,8 +1,6 @@
 # Snippet Sensei
 
-**Bitbucket repository:** https://bitbucket.org/YOUR-USERNAME/snippet-sensei  <!-- TODO: replace with your repo URL -->
-
-**GitHub mirror:** https://github.com/Scenna8/snippet-sensei
+**Repository (GitHub):** https://github.com/Scenna8/snippet-sensei
 
 **Video demo (Canvas):** https://canvas.example.edu/YOUR-VIDEO-LINK  <!-- TODO: replace with your Canvas link -->
 
