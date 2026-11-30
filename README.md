@@ -8,6 +8,8 @@
 
 > Paste code. The AI explains it, pins possible bugs to exact line numbers, suggests TODOs, and saves everything to a history you can search.
 
+> **Note on the AI:** the Claude API integration is fully written (`app/ai.py`) but was **not run live** for this submission, because I didn't have an Anthropic API key. The app runs in **mock mode** instead: every feature works end to end (REST API, MongoDB, Docker, UI), but the "AI" explanation is a fixed sample. Adding a key to `.env` switches it to real Claude output with no code changes.
+
 ---
 
 ## Tech stack
@@ -17,7 +19,8 @@
 | Containers | **Docker** + **Docker Compose** (2 services: `web`, `mongo`) |
 | Backend | **Python 3.12**, **Flask 3.1.3**, served by **gunicorn 27.0.1** |
 | Database | **MongoDB 7.0** (official `mongo:7.0` image) using **PyMongo 4.20.2** |
-| AI | **Anthropic Claude API**: model `claude-opus-5-5`, called with the official `anthropic` Python SDK 2.14.0 |
+| AI | **Anthropic Claude API**: model `claude-opus-5-5`, called with the official `anthropic` Python SDK 2.14.0 (integration written; the demo runs in mock mode, see the note above) |
+| Dev tooling | **Claude Code** (AI coding assistant) for design, code generation and debugging |
 | Validation | **Pydantic 2.14** (the schema for the AI's structured JSON output) |
 | Frontend | **Vanilla JavaScript** (no framework) using `fetch()` (AJAX), HTML5, CSS3 |
 | JS libraries | **highlight.js 11.9.0** (syntax highlighting, loaded from cdnjs) |
@@ -49,7 +52,7 @@ Host port 8000 is used instead of 5000 because macOS reserves 5000 for AirPlay R
 
 Stop the app with `docker compose down`. Add `-v` to also delete the saved MongoDB data.
 
-**Mock mode:** if `ANTHROPIC_API_KEY` is not set, the app still works end to end but returns a sample explanation. The badge in the top-right corner shows **Claude live** or **Mock mode**. This means anyone can run and grade the app without an API key.
+**Mock mode (the default):** if `ANTHROPIC_API_KEY` is not set, the app still works end to end but returns a fixed sample explanation (one sample issue on line 1, generic steps). The badge in the top-right corner shows **Mock mode** or **Claude live**. You don't need a `.env` file at all to run it in mock mode: `docker compose up --build` is enough.
 
 ---
 
@@ -136,13 +139,13 @@ Database `snippet_sensei`:
 - **Bugs are pinned to exact lines.** Most "explain my code" tools return a wall of text. Snippet Sensei makes the AI return **structured JSON** (validated by a Pydantic schema), so every issue has a line number and a severity. The UI color-codes the gutter and jumps to the line when you click an issue.
 - **One snippet, three audiences.** The same code can be re-explained for a beginner, an intermediate or an expert reader. It's useful both for learning and for teaching someone else.
 - **It's a personal code notebook.** Everything is saved in MongoDB with AI-generated tags and your own notes, and you can search it later.
-- **It runs without a key.** Mock mode lets anyone clone the repo and see the whole app work with a single `docker compose up --build`.
+- **It runs without a key.** Mock mode lets anyone clone the repo and see the whole app work with a single `docker compose up --build`. The AI sits behind one function (`explain_code`) that returns the same JSON shape whether it's real or mocked, so the rest of the app doesn't care which one it gets.
 
 ### What AI tool(s) did you use, and for what specific tasks?
 
 <!-- TODO: edit to describe exactly how YOU used the tools -->
 
-1. **Anthropic Claude API (model inference inside the app).**
+1. **Anthropic Claude API (model inference inside the app): written but not run live.** I didn't have an API key, so the submitted demo uses mock mode. The integration below is complete, and it activates as soon as a key is added to `.env`.
    - Endpoint: `POST https://api.anthropic.com/v1/messages`, called with the Python SDK's `client.beta.messages.parse(...)`.
    - Model: `claude-opus-5-5`, with `output_config.effort = "low"` for faster responses.
    - **Structured outputs:** the Pydantic model `Explanation` (in `app/ai.py`) is passed as `output_format`, so the API returns JSON that matches the schema exactly: `title, language, summary, steps[], issues[{line, severity, message}], todos[], complexity{time, space, note}, tags[]`.
@@ -165,9 +168,11 @@ Database `snippet_sensei`:
      ```
    - **User prompt template:** a level-specific instruction (e.g. *"The reader is new to programming. Avoid jargon…"*), a language hint, and then the code **with line numbers added** (`   1 | def foo():`) so the model's line references are accurate.
 
-2. **Claude Code (AI coding assistant)** was used to brainstorm and choose the project idea, design the REST API and the MongoDB schema, scaffold the Flask, JS, Docker and test code, and debug problems such as the port 5000 conflict. Example prompts:
+2. **Claude Code (AI coding assistant): the main AI tool used in this project.** I used it to brainstorm and choose the project idea, design the REST API and the MongoDB schema, generate the Flask, JS, Docker and test code, debug problems (the port 5000 conflict), and set up git and GitHub. Example prompts:
    - *"Walk through with me the ideas"* (comparing the suggested project ideas)
    - *"Code snippet explainer."* (generating the design: data model, endpoints, UI flow)
+   - *"I want to link it to a git repo on my github account."*
+   - *"If I don't have an API key what should I do?"* (choosing mock mode)
 
 ### What did you learn by applying the code / building the project?
 
@@ -183,17 +188,18 @@ Database `snippet_sensei`:
 
 <!-- TODO: add any challenges you personally ran into -->
 
-- **Accurate line numbers from the AI.** LLMs often miscount lines. *Solution:* the code is sent to the model with explicit line-number prefixes, and the response is constrained to a schema with an integer `line` field.
+- **Accurate line numbers from the AI.** LLMs often miscount lines. *Solution (designed, not yet tested with a live key):* the code is sent to the model with explicit line-number prefixes, and the response is constrained to a schema with an integer `line` field.
 - **Parsing AI output reliably.** Free-form text is hard to render as a UI. *Solution:* structured outputs with a Pydantic model, validated by the SDK (`response.parsed_output`).
 - **Highlighting a line inside syntax-highlighted code.** highlight.js wraps tokens in `<span>`s, so splitting the HTML by line can break the markup. *Solution:* highlight the whole snippet once, then draw transparent "marker" bars behind it using a fixed CSS line height (`top = (line − 1) × line-height`).
 - **Port 5000 already in use on macOS** (AirPlay Receiver). *Solution:* map the container's port 5000 to host port 8000, configurable with `WEB_PORT`.
-- **Graders without an API key.** *Solution:* a mock mode that runs automatically when no key is set, plus tests that never call the real API.
+- **No API key.** I didn't have an Anthropic API key, and the project was due the same day. *Solution:* the AI call sits behind one function, and a mock mode switches on automatically when no key is set. It returns the same JSON shape, so the whole app (database, REST API, UI) could be built, tested and demoed without the real AI. The tests never call the real API either.
 - **Slow AI calls blocking other requests.** *Solution:* gunicorn with multiple workers and threads and a 180-second timeout, plus a loading overlay in the UI.
 
 ---
 
 ## TODO / future work
 
+- [ ] Run with a real Anthropic API key and check the line-number accuracy on real snippets
 - [ ] Language statistics chart (snippets per language, most common issue types)
 - [ ] Export an explanation as Markdown or PDF
 - [ ] User accounts, so each person has a private history
